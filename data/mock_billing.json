@@ -16,16 +16,18 @@
       }
     },
     {
-      "resource_id": "sim-nat-orphan",
-      "service": "NATGateway",
-      "monthly_cost": 148.5,
-      "previous_month_cost": 45.0,
-      "tags": {
-        "Project": "sentinel",
-        "Environment": "dev",
-        "ManagedBy": "manual-console"
-      }
-    },
+  "resource_id": "sim-nat-orphan",
+  "service": "NATGateway",
+  "monthly_cost": 148.5,
+  "previous_month_cost": 148.5,
+  "tags": {
+    "Project": "sentinel",
+    "Environment": "dev",
+    "OwnerSquad": "platform",
+    "CostCenter": "CC-104",
+    "ManagedBy": "terraform-zero-cost"
+  }
+},
     {
       "resource_id": "sim-worker-api",
       "service": "Compute",
