@@ -1,0 +1,43 @@
+{
+  "currency": "USD",
+  "period": "2026-12",
+  "items": [
+    {
+      "resource_id": "sim-vpc-main",
+      "service": "VPC",
+      "monthly_cost": 0.0,
+      "previous_month_cost": 0.0,
+      "tags": {
+        "Project": "sentinel",
+        "Environment": "dev",
+        "OwnerSquad": "platform",
+        "CostCenter": "CC-104",
+        "ManagedBy": "terraform-zero-cost"
+      }
+    },
+    {
+      "resource_id": "sim-nat-orphan",
+      "service": "NATGateway",
+      "monthly_cost": 148.5,
+      "previous_month_cost": 45.0,
+      "tags": {
+        "Project": "sentinel",
+        "Environment": "dev",
+        "ManagedBy": "manual-console"
+      }
+    },
+    {
+      "resource_id": "sim-worker-api",
+      "service": "Compute",
+      "monthly_cost": 92.0,
+      "previous_month_cost": 60.0,
+      "tags": {
+        "Project": "sentinel",
+        "Environment": "dev",
+        "OwnerSquad": "billing-team",
+        "CostCenter": "CC-104",
+        "ManagedBy": "terraform-zero-cost"
+      }
+    }
+  ]
+}

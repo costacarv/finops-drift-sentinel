@@ -1,0 +1,1 @@
+{"environment":"dev","paid_resources":false,"private_subnets":["10.20.10.0/24","10.20.11.0/24"],"project":"sentinel","public_subnets":["10.20.0.0/24","10.20.1.0/24"],"tags":{"CostCenter":"CC-104","Environment":"dev","ManagedBy":"terraform-zero-cost","OwnerSquad":"platform","Project":"sentinel"},"vpc_cidr":"10.20.0.0/16"}

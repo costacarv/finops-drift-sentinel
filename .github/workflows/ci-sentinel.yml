@@ -1,0 +1,123 @@
+name: FinOps & Drift Sentinel CI
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-check:
+    name: Terraform Validate (Zero-Cost)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: true
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Init Terraform (no backend)
+        run: terraform init -backend=false -input=false
+
+      - name: Validate Terraform configuration
+        run: terraform validate
+
+      - name: Guardrail - ensure paid AWS resources stay disabled
+        run: |
+          if grep -rnE 'aws_nat_gateway|aws_eip|enable_paid_aws_resources\s*=\s*true' .; then
+            echo "::error::Recurso pago ou flag proibida detectada no Terraform."
+            exit 1
+          fi
+
+  python-tests:
+    name: Python Unit & API Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/sentinel-api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/sentinel-api/pyproject.toml
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run pytest
+        run: pytest tests -v
+
+  sentinel-gate:
+    name: FinOps & Drift Gate (Block HIGH)
+    needs: [terraform-check, python-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install sentinel-api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e apps/sentinel-api
+
+      - name: Run audit and block PR on HIGH findings
+        env:
+          BILLING_PATH: data/mock_billing.json
+          MANIFEST_PATH: data/simulated_network_manifest.json
+        run: |
+          python - <<'EOF'
+          import json
+          import os
+          from pathlib import Path
+          from sentinel_api.analyzer import run_audit
+          from sentinel_api.models import BillingCatalog
+
+          billing_path = Path(os.environ["BILLING_PATH"])
+          manifest_path = Path(os.environ["MANIFEST_PATH"])
+
+          if not billing_path.exists():
+              raise SystemExit(f"Arquivo de billing não encontrado: {billing_path}")
+
+          if manifest_path.exists():
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          else:
+              manifest = {"project": "sentinel", "environment": "dev", "tags": {}}
+
+          billing = BillingCatalog.model_validate_json(billing_path.read_text(encoding="utf-8"))
+          report = run_audit(manifest, billing)
+
+          high_findings = [f for f in report.findings if f.severity == "HIGH"]
+
+          print(f"Projeto: {report.project} ({report.environment}) | Custo total: {report.total_monthly_cost} {report.currency}")
+          print(f"Total de findings: {len(report.findings)} | HIGH: {len(high_findings)}")
+
+          for f in report.findings:
+              print(f"[{f.severity}] {f.category} - {f.resource_id}: {f.message}")
+
+          if high_findings:
+              raise SystemExit(1)
+          EOF
