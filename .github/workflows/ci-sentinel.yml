@@ -18,10 +18,10 @@ jobs:
         working-directory: infra/terraform
     steps:
       - name: Checkout repository
-        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@ffc2c79a5b2490bd33e0a41c1de74b877714d736
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_wrapper: true
 
@@ -49,10 +49,10 @@ jobs:
         working-directory: apps/sentinel-api
     steps:
       - name: Checkout repository
-        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Python
-        uses: actions/setup-python@211cb3fefb35a799baa5156f9321bb774fe56294
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
           cache: "pip"
@@ -75,10 +75,10 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Python
-        uses: actions/setup-python@211cb3fefb35a799baa5156f9321bb774fe56294
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 
@@ -195,13 +195,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@ffc2c79a5b2490bd33e0a41c1de74b877714d736
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
 
       - name: Build sentinel-api image (no push)
-        uses: docker/build-push-action@9ac08808f993958e9de277fe43a64532a609130e
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: apps/sentinel-api
           file: apps/sentinel-api/Dockerfile
