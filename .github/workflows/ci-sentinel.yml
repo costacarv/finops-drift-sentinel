@@ -18,10 +18,10 @@ jobs:
         working-directory: infra/terraform
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@ffc2c79a5b2490bd33e0a41c1de74b877714d736
         with:
           terraform_wrapper: true
 
@@ -49,10 +49,10 @@ jobs:
         working-directory: apps/sentinel-api
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@211cb3fefb35a799baa5156f9321bb774fe56294
         with:
           python-version: "3.12"
           cache: "pip"
@@ -75,10 +75,10 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@211cb3fefb35a799baa5156f9321bb774fe56294
         with:
           python-version: "3.12"
 
@@ -150,7 +150,7 @@ jobs:
 
       - name: Upsert audit summary comment on Pull Request
         if: always() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
             const fs = require('fs');
@@ -195,13 +195,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@a3e7071a34d7e1f219a8a4de9a5e0a34d1ee1293
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@ffc2c79a5b2490bd33e0a41c1de74b877714d736
 
       - name: Build sentinel-api image (no push)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@9ac08808f993958e9de277fe43a64532a609130e
         with:
           context: apps/sentinel-api
           file: apps/sentinel-api/Dockerfile
