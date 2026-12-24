@@ -18,10 +18,10 @@ jobs:
         working-directory: infra/terraform
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_wrapper: true
 
@@ -49,10 +49,10 @@ jobs:
         working-directory: apps/sentinel-api
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
           cache: "pip"
@@ -70,12 +70,15 @@ jobs:
     name: FinOps & Drift Gate (Block HIGH)
     needs: [terraform-check, python-tests]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 
@@ -84,7 +87,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e apps/sentinel-api
 
-      - name: Run audit and block PR on HIGH findings
+      - name: Run audit, write PR summary, and block on HIGH findings
+        id: audit
         env:
           BILLING_PATH: data/mock_billing.json
           MANIFEST_PATH: data/simulated_network_manifest.json
@@ -111,13 +115,97 @@ jobs:
           report = run_audit(manifest, billing)
 
           high_findings = [f for f in report.findings if f.severity == "HIGH"]
+          med_findings = [f for f in report.findings if f.severity == "MEDIUM"]
+          status_badge = "BLOCKED (HIGH)" if high_findings else "PASSED"
 
-          print(f"Projeto: {report.project} ({report.environment}) | Custo total: {report.total_monthly_cost} {report.currency}")
-          print(f"Total de findings: {len(report.findings)} | HIGH: {len(high_findings)}")
+          lines = [
+              "<!-- sentinel-audit-comment -->",
+              "### FinOps & Drift Sentinel — Resumo do Audit",
+              "",
+              f"- **Status do Gate:** `{status_badge}`",
+              f"- **Projeto / Ambiente:** `{report.project}` / `{report.environment}`",
+              f"- **Custo mensal simulado:** `{report.total_monthly_cost:.2f} {report.currency}`",
+              f"- **Findings:** `{len(report.findings)}` total (`HIGH`: `{len(high_findings)}`, `MEDIUM`: `{len(med_findings)}`)",
+              "",
+          ]
 
-          for f in report.findings:
-              print(f"[{f.severity}] {f.category} - {f.resource_id}: {f.message}")
+          if report.findings:
+              lines.extend([
+                  "| Severidade | Categoria | Recurso | Detalhe |",
+                  "| :--- | :--- | :--- | :--- |",
+              ])
+              for f in report.findings:
+                  safe_msg = f.message.replace("|", "\\|")
+                  lines.append(f"| `{f.severity}` | `{f.category}` | `{f.resource_id}` | {safe_msg} |")
+          else:
+              lines.append("Nenhuma divergência de tags, drift ou spike detectada.")
+
+          Path("audit-summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+          print("\n".join(lines[1:]))
 
           if high_findings:
               raise SystemExit(1)
           EOF
+
+      - name: Upsert audit summary comment on Pull Request
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            const fs = require('fs');
+            const summaryPath = 'audit-summary.md';
+            if (!fs.existsSync(summaryPath)) {
+              core.info('audit-summary.md não encontrado; pulando comentário no PR.');
+              return;
+            }
+
+            const body = fs.readFileSync(summaryPath, 'utf8');
+            const marker = '<!-- sentinel-audit-comment -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+            });
+
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+  docker-build:
+    name: Docker Multi-Stage Build Check
+    needs: [terraform-check, python-tests]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Build sentinel-api image (no push)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: apps/sentinel-api
+          file: apps/sentinel-api/Dockerfile
+          push: false
+          tags: sentinel-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
